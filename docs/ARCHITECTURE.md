@@ -716,3 +716,12 @@ processed separately. Generation serializes on the company and checks selected
 employees for existing overlapping payslips. Legacy runs have selection key all.
 The guarded startup migration adds these fields and replaces the old company/
 period/frequency unique index.
+
+### Standalone income in financial statements
+
+Live management packs and income statements include non-invoice income from the
+income ledger at its saved receipt date, excluding VAT. Invoice-linked receipts
+remain excluded from additional revenue because issued work is already counted.
+Standalone cheques reach the ledger when marked Cleared. The cheque status form
+explains the bank deposit and clearance steps. Saved closed packs retain their
+existing snapshots.

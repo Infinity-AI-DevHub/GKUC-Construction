@@ -8,7 +8,7 @@ export function financialStatements(pack) {
   const expenses = pack.sources.monthlyExpenses.filter(item => item.originType !== 'operating_bill');
   const direct = expenses.filter(item => ['Material','Labour','Fuel','Vehicle','Equipment','Subcontractor'].includes(item.source));
   const other = expenses.filter(item => !direct.includes(item));
-  const revenue = round(pack.accrual.billedWorkRevenue + pack.accrual.revenueAdjustments);
+  const revenue = round(pack.accrual.billedWorkRevenue + Number(pack.accrual.otherRecordedIncome || 0) + pack.accrual.revenueAdjustments);
   const directCost = sum(direct);
   const operatingCost = round(sum(other) + pack.sources.monthlyBills.reduce((sum, item) => sum + Number(item.netAmount || 0), 0) + pack.accrual.costAdjustments);
   const grossProfit = round(revenue - directCost);
@@ -19,7 +19,7 @@ export function financialStatements(pack) {
     basis: 'Internal management statement · incomplete accounting coverage',
     notes: [
       'Income statement covers the selected date range. Financial position includes recorded balances through the selected end date; later receipts and payments are excluded.',
-      'Revenue is issued non-advance work before VAT, plus saved management revenue adjustments. Client receipts are not added again.',
+      'Revenue includes issued non-advance work, standalone recorded income before VAT, and saved management revenue adjustments. Invoice-linked receipts are excluded from additional revenue. Standalone cheque income uses its clearance date.',
       'Direct costs use Material, Labour, Fuel, Vehicle, Equipment and Subcontractor project expenses. Other posted project costs and net operating bills form operating expenses; linked operating-bill expenses are excluded to avoid duplication.',
       'Cash/bank, inventory valuation, fixed assets, depreciation, borrowings, capital, retained earnings, interest and tax are not fully available in these sources. Not recorded means unknown, not zero. Totals requiring missing balances are withheld.',
       'This live view is separate from versioned closed management packs. WIP estimates are not recognised as assets or revenue here. Receivable/payable adjustments are the selected months’ saved management adjustments. Monthly adjustments are included in full for each month touched by the selected range; they have no daily allocation.',
@@ -27,6 +27,7 @@ export function financialStatements(pack) {
     ],
     incomeStatement: [
       row('Sales / work revenue', pack.accrual.billedWorkRevenue),
+      row('Other recorded income (before VAT)', Number(pack.accrual.otherRecordedIncome || 0)),
       row('Revenue adjustments', pack.accrual.revenueAdjustments), row('Total revenue',revenue,'total'),
       heading('Less: Cost of sales / direct project costs'),
       ...['Material','Labour','Fuel','Vehicle','Equipment','Subcontractor'].map(source => row(source === 'Material' ? 'Materials' : source, sum(direct.filter(item => item.source === source)))),

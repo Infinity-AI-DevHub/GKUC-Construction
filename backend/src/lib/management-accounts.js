@@ -26,7 +26,8 @@ export async function managementPack(companyId, period, { includeExpenseSource =
       FROM client_invoices WHERE company_id=? AND invoice_date<? AND status NOT IN ('Draft','Cancelled')`, [companyId,next]),
     query(`SELECT r.id,r.invoice_id invoiceId,r.amount,r.received_date date FROM client_receipts r
       JOIN client_invoices i ON i.id=r.invoice_id WHERE i.company_id=? AND i.status NOT IN ('Draft','Cancelled') AND r.received_date<?`, [companyId,next]),
-    query(`SELECT i.id,i.project_id projectId,i.amount,i.received_date date,i.description FROM incomes i
+    query(`SELECT i.id,i.project_id projectId,i.amount,i.received_date date,i.description,i.origin_type originType,
+      COALESCE(i.net_amount,i.amount-COALESCE(i.vat_amount,0)) netAmount FROM incomes i
       LEFT JOIN projects p ON p.id=i.project_id WHERE COALESCE(i.company_id,p.company_id)=?
       AND i.received_date>=? AND i.received_date<?`, [companyId,start,next]),
     query(`SELECT e.id,e.project_id projectId,e.amount,e.expense_date date,e.description,${includeExpenseSource ? 'e.source,' : ''}e.origin_type originType
@@ -54,8 +55,9 @@ export async function managementPack(companyId, period, { includeExpenseSource =
   const adj = category => sum(adjustments.filter(row => row.category === category), 'amount');
   const earnedInvoices = invoices.filter(row => inMonth(row) && row.kind !== 'Advance');
   const revenue = sum(earnedInvoices, 'gross');
-  // The income ledger includes client receipts and other income. Keep it on the cash side;
-  // adding it to billed work here would count client payments as revenue a second time.
+  // Invoice settlements are already recognised in billed work. Standalone income
+  // becomes revenue on its saved receipt date, excluding any VAT.
+  const otherIncome = sum(incomes.filter(row => row.originType !== 'client_receipt'), 'netAmount');
   const monthlyExpenses = expenses.filter(inMonth);
   const monthlyBills = bills.filter(inMonth);
   const cost = sum(monthlyExpenses.filter(row => row.originType !== 'operating_bill'), 'amount') + sum(monthlyBills, 'netAmount');
@@ -88,9 +90,9 @@ export async function managementPack(companyId, period, { includeExpenseSource =
     { label: 'Operating bills = paid + outstanding', difference: rounded(sum(bills,'totalAmount') - sum(bills.filter(row => row.paidDate && row.paidDate < next),'totalAmount') - sum(billPayables,'outstanding')) }
   ];
   return { company: company[0], period, from:start, to:to || new Date(Date.parse(next+'T00:00:00Z')-86400000).toISOString().slice(0,10), basis: 'Management estimate — not audited',
-    accrual: { billedWorkRevenue: rounded(revenue), revenueAdjustments: rounded(adj('Revenue')),
+    accrual: { billedWorkRevenue: rounded(revenue), otherRecordedIncome: rounded(otherIncome), revenueAdjustments: rounded(adj('Revenue')),
       recordedCost: rounded(cost), costAdjustments: rounded(adj('Cost')),
-      result: rounded(revenue + adj('Revenue') - cost - adj('Cost')) },
+      result: rounded(revenue + otherIncome + adj('Revenue') - cost - adj('Cost')) },
     cash: { receiptsCaptured: rounded(sum(incomes, 'amount')), paymentsCaptured: rounded(cashPaid),
       movementCaptured: rounded(sum(incomes, 'amount') - cashPaid) },
     workingCapital: { receivables: rounded(sum(receivableRows, 'outstanding') + adj('Receivable')),
@@ -103,7 +105,7 @@ export async function managementPack(companyId, period, { includeExpenseSource =
       monthlyReceipts: incomes, monthlySupplierPayments: supplierPayments.filter(inMonth) },
     caveats: [
       'This is an internal management pack, not an audited income statement or balance sheet.',
-      'Accrual revenue uses issued non-advance invoice work before VAT. Unbilled WIP is an estimate from project progress and is not automatically recognised as revenue.',
+      'Revenue includes issued non-advance invoice work and standalone recorded income before VAT. Invoice-linked receipts are excluded from additional revenue. Unbilled WIP is an estimate from project progress and is not automatically recognised as revenue.',
       'Cost uses posted project expenses and operating bills by bill date. Supplier invoices and purchase orders are working-capital or commitment records, not automatically a second expense.',
       'Cash payments captured include supplier payments, paid operating bills, petty-cash spending and paid payroll. Direct bank payments without a linked payment record may be missing.',
       'Receivable and payable balances are as at month end; later payments are excluded. This pack does not replace bank reconciliation.'

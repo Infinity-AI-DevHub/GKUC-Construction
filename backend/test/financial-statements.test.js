@@ -34,3 +34,10 @@ test('Vehicle source remains a direct project cost in statement totals',()=>{
  assert.equal(value(result.incomeStatement,'Vehicle'),100);assert.equal(value(result.incomeStatement,'Total direct costs'),600);
  assert.equal(value(result.incomeStatement,'Total operating expenses'),175);
 });
+test('standalone income contributes net revenue and profit', () => {
+ const pack=fixture();pack.accrual.otherRecordedIncome=100;
+ const rows=financialStatements(pack).incomeStatement;
+ assert.equal(value(rows,'Other recorded income (before VAT)'),100);
+ assert.equal(value(rows,'Total revenue'),1150);
+ assert.equal(value(rows,'Operating Profit / (Loss) — recorded sources'),475);
+});

@@ -36,6 +36,14 @@ test('deactivated/left names do not match and remain part of ambiguity checks', 
   const mappings = [identity('A', 1, 'Shared'), identity('B', 2, 'Shared', { deactivatedAt: '2026-11-01' }),
     identity('C', 3, 'Departed', { status: 'Left' })];
   const matches = resolveScannerRows([row('B', 'Shared'), row('NEW', 'Shared'), row('C', 'Departed'), row('NEW-C', 'Departed')], mappings);
-  assert.deepEqual(matches.map(item => item.employeeId), [null, null, null]);
+  assert.deepEqual(matches.map(item => item.employeeId), [null, null, null, null]);
   assert.ok(matches.every(item => !item.employee));
+});
+
+test('device numbers owned by deactivated profiles stay visible for explicit HR relinking', () => {
+  const rows = resolveScannerRows([row('405','weerakon'),row('429','nandani'),row('508','karunathilak')],
+    [identity('405',56,null,{deactivatedAt:'2026-10-27'}),identity('429',32,null,{deactivatedAt:'2026-10-27'}),
+      identity('508',39,null,{deactivatedAt:'2026-10-27'})]);
+  assert.equal(rows.length,3);
+  assert.ok(rows.every(item=>item.employeeId===null&&item.employee===null));
 });
