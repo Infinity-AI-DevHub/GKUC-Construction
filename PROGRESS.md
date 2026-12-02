@@ -1640,3 +1640,24 @@ duplicate pay. Existing approved/paid runs remain locked.
 Four focused disposable MySQL API tests passed for group selection, overlap
 protection, draft regeneration and company batches. The schema test, 41 frontend
 tests, frontend build and diff checks passed. No deployment or live database writes.
+
+### 2026-11-23 — Include cleared standalone cheque income in statements
+
+Live management accounts and Income Statements include standalone income before
+VAT from the saved income ledger. Invoice receipt settlements are excluded from
+additional revenue. Added an explanation of bank deposit versus clearance in the
+received cheque update form.
+
+Three focused disposable MySQL API tests, four statement unit tests, 41 frontend
+tests, the frontend build and diff checks passed. Coverage includes deposit before
+clearance, repeated clearing, invoice settlement deduplication, company scope and
+statement date ranges. No deployment or live database writes.
+
+### 2026-12-02 — Show scanner rows with deactivated profile mappings
+
+The supplied SQL export showed device IDs 404, 405, 429 and 508 assigned to
+deactivated profiles, while replacement profiles lacked scanner mappings.
+Removed the preview filter that discarded these device rows entirely. They now
+remain unmatched for explicit HR relinking. Seven identity tests passed.
+The SQL and scanner exports were inspected read-only. No data transfer, live
+database write or deployment was performed.

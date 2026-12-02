@@ -292,3 +292,7 @@ while the employee/date overlap check prevents duplicate payroll across groups,
 companies and frequencies. Approved and paid runs retain their saved snapshots.
 The existing automatic scheduler continues to select all eligible employees for
 its company and payment frequency.
+
+Biometric previews retain punches whose device number belongs to a deactivated
+profile as unmatched rows. HR can explicitly reassign the device number to the
+correct current profile. This does not transfer saved attendance or payroll.

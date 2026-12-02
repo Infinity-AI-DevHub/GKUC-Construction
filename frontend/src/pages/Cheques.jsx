@@ -91,7 +91,7 @@ function ReceivedStatusForm({ cheque, close, reload }) {
   const options=cheque.status==='On hand'?['Deposited','Returned','Cancelled']:cheque.status==='Returned'?['Re-deposited','Cancelled']:['Cleared','Returned','Re-deposited','Cancelled'];
   return <FormModal title={`Update received cheque ${cheque.chequeNumber}`} close={close} label="Save update" onSubmit={async values=>{
     await patch(`/receivables/cheques/${cheque.id}`,{status:values.status,notes:values.notes||undefined});await reload();
-  }}><SelectField name="status" label="What happened" options={options}/><TextArea name="notes" label="Bank or follow-up note" rows={3}/></FormModal>;
+  }}><p className="wide">Deposited means the cheque is awaiting bank clearance. Choose Cleared once the bank confirms payment to post the income and settle any linked invoice.</p><SelectField name="status" label="What happened" options={options}/><TextArea name="notes" label="Bank or follow-up note" rows={3}/></FormModal>;
 }
 
 const invoiceAvailable = invoice => Math.max(0,Number(invoice.availableForCheque ?? (Number(invoice.amount)-Number(invoice.paidAmount||0))));

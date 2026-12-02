@@ -7247,3 +7247,36 @@ test('payroll groups create separate runs and custom selections cannot double pa
   assert.equal((await call(owner,'POST','/payroll',{...period,employeeIds:[]})).status,400);
   assert.equal((await call(owner,'POST','/payroll',{...period,employeeIds:[999999]})).status,400);
 });
+
+test('cleared standalone cheques reach statement income once before VAT', async () => {
+ const owner=await login(),date=today();
+ const report=async(companyId=1,from=date,to=date)=>(await call(owner,'GET',`/finance/financial-statements?companyId=${companyId}&from=${from}&to=${to}`)).body;
+ const amount=data=>data.incomeStatement.find(row=>row.label==='Other recorded income (before VAT)').amount;
+ const baseline=amount(await report()), otherBaseline=amount(await report(2));
+ const cheque=await call(owner,'POST','/receivables/cheques',{companyId:1,incomeSource:'Report cheque test',
+   chequeNumber:`REPORT-CHEQUE-${Date.now()}`,bank:'QA Bank',payer:'Test customer',purpose:'Standalone rental income',
+   amount:1000,taxTreatment:'Standard',vatRate:18,receivedDate:date,chequeDate:date,depositBy:date});
+ assert.equal(cheque.status,201,JSON.stringify(cheque.body));
+ const path=`/receivables/cheques/${cheque.body.id}`;
+ assert.equal((await call(owner,'PATCH',path,{status:'Deposited'})).status,200);
+ assert.equal(amount(await report()),baseline);
+ for(let i=0;i<2;i++)assert.equal((await call(owner,'PATCH',path,{status:'Cleared'})).status,200);
+ assert.equal(amount(await report()),baseline+1000);
+ assert.equal(amount(await report(2)),otherBaseline);
+ const invoice=await call(owner,'POST','/receivables/invoices',{companyId:1,title:'Linked cheque report test',
+   documentType:'Invoice',taxTreatment:'Exempt',invoiceDate:date,items:[{description:'Invoiced work',quantity:1,rate:500}]});
+ assert.equal(invoice.status,201,JSON.stringify(invoice.body));
+ assert.equal((await call(owner,'POST',`/receivables/invoices/${invoice.body.id}/issue`,{})).status,204);
+ const linked=await call(owner,'POST','/receivables/cheques',{companyId:1,invoiceId:invoice.body.id,
+   chequeNumber:`LINKED-REPORT-${Date.now()}`,bank:'QA Bank',payer:'Test customer',purpose:'Invoice settlement',
+   amount:500,receivedDate:date,chequeDate:date,depositBy:date});
+ assert.equal(linked.status,201,JSON.stringify(linked.body));
+ const beforeLinked=await report();
+ assert.equal((await call(owner,'PATCH',`/receivables/cheques/${linked.body.id}`,{status:'Cleared'})).status,200);
+ const afterLinked=await report();
+ assert.equal(amount(afterLinked),amount(beforeLinked));
+ assert.equal(afterLinked.incomeStatement.find(row=>row.label==='Total revenue').amount,beforeLinked.incomeStatement.find(row=>row.label==='Total revenue').amount);
+
+ const pack=(await call(owner,'GET',`/finance/management-accounts?companyId=1&period=${date.slice(0,7)}`)).body;
+ assert.ok(pack.cash.receiptsCaptured>=1180);
+});

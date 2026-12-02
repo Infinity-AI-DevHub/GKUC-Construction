@@ -19,7 +19,7 @@ export function resolveScannerRows(rows, mappings) {
     if (!fileCodes.has(key)) fileCodes.set(key, new Set());
     fileCodes.get(key).add(codeKey(row.code));
   }
-  return rows.filter(row => !byCode.get(codeKey(row.code))?.deactivatedAt).map(row => {
+  return rows.map(row => {
     const codeMatch = byCode.get(codeKey(row.code));
     const owners = byName.get(nameKey(row.name));
     let match = null;
